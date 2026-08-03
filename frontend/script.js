@@ -13,9 +13,18 @@ function setPlayingState(playing) {
     }
 }
 
+function requireLoginForPlayback() {
+    if (!currentUser) {
+        openAuthModal(true);
+        return false;
+    }
+    return true;
+}
+
 let currentSong = 1;
 
 play.addEventListener('click', () => {
+    if (!requireLoginForPlayback()) return;
     if (audio.paused || audio.currentTime == 0) {
         audio.play();
         play.classList.remove('fa-circle-play');
@@ -53,6 +62,7 @@ makeAllPlay = () => {
 document.querySelector('.main-right-part').addEventListener('click', (e) => {
     const btn = e.target.closest('.playMusic');
     if (!btn) return;
+    if (!requireLoginForPlayback()) return;
     makeAllPlay();
     btn.classList.remove('fa-circle-play');
     btn.classList.add('fa-circle-pause');
@@ -172,13 +182,13 @@ let nowBar = document.querySelector('.now-bar');
 let songOnRepeat = false;
 let songOnShuffle = false;
 
-function shuffleSongs (originalOrder) {
-    order = [...originalOrder];
-    for(i = order.length - 1; i > 0; i--){
-        let j = Math.floor((Math.random) * (i + 1));
-        [order[i], order[j]] = [order[j], order[i]];
+function shuffleSongs(originalOrder) {
+    const shuffled = [...originalOrder];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    return order;
+    return shuffled;
 }
 
 shuffle.addEventListener('click', () => {
@@ -210,41 +220,52 @@ repeat.addEventListener('click', () => {
 })
 
 playNextSong = () => {
-    if(!songOnRepeat){
+    if (!songOnRepeat) {
         let nextSong = (currentSong + 1) % songs.length;
-        currentSong = nextSong == 0 ? 24 : nextSong;
-    
-        audio.src = order[currentSong-1].songPath;
-        audio.currentTime = 0;
-        audio.play();
-        updateNowBar();
-        addToRecent(order[currentSong-1]);
-        incrementPlayCount(order[currentSong-1]);
-    } else {
-        audio.src = order[currentSong-1].songPath;
-        audio.currentTime = 0;
-        audio.play();
-        updateNowBar();
-        addToRecent(order[currentSong-1]);
-        incrementPlayCount(order[currentSong-1]);
+        currentSong = nextSong === 0 ? songs.length : nextSong;
     }
-}
 
-playPrevSong = () => {
-    let prevSong = (currentSong - 1);
-    currentSong = prevSong == 0 ? 18 : prevSong;
-    audio.src = `Audio/${currentSong}.mp3`;
+    audio.src = order[currentSong - 1].songPath;
     audio.currentTime = 0;
     audio.play();
     updateNowBar();
-    addToRecent(songs[currentSong-1]);
-    incrementPlayCount(songs[currentSong-1]);
+    addToRecent(order[currentSong - 1]);
+    incrementPlayCount(order[currentSong - 1]);
+}
+
+function playSong(index) {
+    if (!requireLoginForPlayback()) return;
+    const song = songs[index];
+    if (!song) return;
+
+    currentSong = index + 1;
+    order = [...songs];
+    audio.src = song.songPath;
+    audio.currentTime = 0;
+    audio.play();
+    play.classList.remove('fa-circle-play');
+    play.classList.add('fa-circle-pause');
+    updateNowBar_playlist(song);
+    addToRecent(song);
+    incrementPlayCount(song);
+    openNowPlaying();
+}
+
+playPrevSong = () => {
+    let prevSong = currentSong - 1;
+    currentSong = prevSong < 1 ? songs.length : prevSong;
+    audio.src = order[currentSong - 1].songPath;
+    audio.currentTime = 0;
+    audio.play();
+    updateNowBar();
+    addToRecent(order[currentSong - 1]);
+    incrementPlayCount(order[currentSong - 1]);
 }
 
 function updateNowBar () {
-    nowBar.getElementsByTagName('img')[0].src = order[currentSong-1].songImage;
-    nowBar.getElementsByClassName('img-title-info')[0].innerText = order[currentSong-1].songName;
-    nowBar.getElementsByClassName('img-des-info')[0].innerText = order[currentSong-1].songDes;
+    nowBar.getElementsByTagName('img')[0].src = order[currentSong - 1].songImage;
+    nowBar.getElementsByClassName('img-title-info')[0].innerText = order[currentSong - 1].songName;
+    nowBar.getElementsByClassName('img-des-info')[0].innerText = order[currentSong - 1].songDes;
 }
 
 forward = document.getElementById('forward');
@@ -273,7 +294,7 @@ const authUsername   = document.getElementById('authUsername');
 const authPassword   = document.getElementById('authPassword');
 const authSubmit     = document.getElementById('authSubmit');
 const authError      = document.getElementById('authError');
-const authSwitchLink = document.getElementById('authSwitchLink');
+const authSwitch     = document.querySelector('.auth-switch');
 const navLogin       = document.getElementById('navLogin');
 const navSignup      = document.getElementById('navSignup');
 const userInfo       = document.getElementById('userInfo');
@@ -290,10 +311,9 @@ function openAuthModal(loginMode) {
     document.querySelector('.auth-subtitle').innerText = loginMode
         ? 'Log in to access your playlists'
         : 'Sign up to start building playlists';
-    document.querySelector('.auth-switch').innerHTML = loginMode
-        ? `Don't have an account? <span id="authSwitchLink">Sign up</span>`
-        : `Already have an account? <span id="authSwitchLink">Log in</span>`;
-    document.getElementById('authSwitchLink').addEventListener('click', () => openAuthModal(!isLoginMode));
+    authSwitch.innerHTML = loginMode
+        ? `Don't have an account? <span>Sign up</span>`
+        : `Already have an account? <span>Log in</span>`;
     authUsername.value = ''; authPassword.value = '';
     authError.classList.add('hidden'); authError.innerText = '';
     authModal.classList.add('active');
@@ -303,7 +323,7 @@ navLogin.addEventListener('click', () => openAuthModal(true));
 navSignup.addEventListener('click', () => openAuthModal(false));
 closeAuthModal.addEventListener('click', () => authModal.classList.remove('active'));
 authModal.addEventListener('click', (e) => { if (e.target === authModal) authModal.classList.remove('active'); });
-authSwitchLink.addEventListener('click', () => openAuthModal(!isLoginMode));
+authSwitch.addEventListener('click', () => openAuthModal(!isLoginMode));
 
 authSubmit.addEventListener('click', async () => {
     const username = authUsername.value.trim();
@@ -792,6 +812,7 @@ function renderRecommended(selectedNames) {
     // wire play buttons
     grid.querySelectorAll('.playMusic').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (!requireLoginForPlayback()) return;
             const i = parseInt(btn.id);
             currentSong = i;
             order = [...songs];
@@ -934,6 +955,7 @@ searchInput.addEventListener('input', () => {
             </div>
             <i class="fa-solid fa-circle-play search-play-icon"></i>`;
         item.addEventListener('click', () => {
+            if (!requireLoginForPlayback()) return;
             const idx = songs.indexOf(song);
             currentSong = idx + 1;
             audio.src = song.songPath;
@@ -1040,8 +1062,15 @@ document.querySelectorAll('.avatar-option').forEach(opt => {
 
 (function checkSession() {
     const saved = sessionStorage.getItem('spotify_session');
-    if (saved) { loginUser(saved); loadUserTheme(saved); loadUserAvatar(saved); }
-    else { showLibraryGuest(); renderRecent(); }
+    if (saved) {
+        loginUser(saved);
+        loadUserTheme(saved);
+        loadUserAvatar(saved);
+    } else {
+        showLibraryGuest();
+        renderRecent();
+        renderRecommended([]);
+    }
 })();
 
 // ── Now Playing Page ────────────────────────────────────
@@ -1156,6 +1185,7 @@ npClose.addEventListener('click', closeNowPlaying);
 // open when clicking a music card image or title
 document.querySelectorAll('.music-card').forEach((card, i) => {
     card.addEventListener('dblclick', () => {
+        if (!requireLoginForPlayback()) return;
         currentSong = i + 1;
         audio.src = songs[i].songPath;
         audio.currentTime = 0;
